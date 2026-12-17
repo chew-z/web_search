@@ -36,6 +36,14 @@ tags: [open-items]
   - `commits.md`, scoped to `**`: Conventional Commits, which every commit in the log
     already follows (`feat(transport): …`, `chore: …`). Recovered from `AGENTS.old.md`.
 
+- **Deploy and verify `624ad8e` on karma.** The IPv4 fix for `decisions` is verified locally only.
+  Pull, build, restart, then one `decisions` call through the connector should answer.
+  Owner: project owner.
+- **A stale `GEMINI_API_KEY` is exported in `~/.zshenv`** (line 139). Google rejects it
+  (`API_KEY_INVALID`), and because an exported variable beats `.env`, any local run from that shell
+  uses it. Remove it or replace it with the `.env` key; it lives on GoldenAir.
+  Owner: project owner.
+
 ## Debt
 
 - **2026-10-21 — OAuth state is in-memory** (`oauth.NewStore(nil)`, transport.go:116):

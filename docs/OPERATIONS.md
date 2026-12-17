@@ -259,3 +259,8 @@ claude mcp remove answer -s local
 - `decisions` returning `HTTP 400 (API_KEY_INVALID)` means the process holds a
   bad `GEMINI_API_KEY`. `.env` never overrides an already exported variable, so
   check the shell (`~/.zshenv`) or the unit's `Environment=` before `.env`.
+- `decisions` returning `HTTP 400 (invalid_request)` is Google's "User location is not supported".
+  Gemini judges location by source address. The client dials IPv4 since `624ad8e` because karma's
+  IPv6 address is refused; if it returns, test the key from the box with `curl -4` and `curl -6`.
+- Every Google refusal logs `decisions upstream error` at warn level with the HTTP status,
+  body size, whether it parsed, and the identifier fields; the message text is never logged.

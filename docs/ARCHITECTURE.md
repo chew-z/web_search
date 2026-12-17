@@ -150,6 +150,10 @@ resources, prompts, recovery, and input/output schema validation enabled (mcp_se
 - **Tool `decisions`** (mcp_server.go:46) is enabled by `GEMINI_API_KEY`.
   It validates arguments against `decisions.schema.json` and returns the full structured response from the SDK’s buffered HTTP body,
   including fields outside the typed response.
+  Its HTTP client dials Google over IPv4 only (`ipv4Transport`, decisions.go): Gemini refuses
+  karma's IPv6 address as an unsupported location.
+  Error results carry Google's `code`, `status` and `reasons` when identifier-shaped, never its `message`,
+  which can echo input.
 - **Tool `gpt_websearch`** (registered mcp_server.go:45, defined mcp_server.go:91).
   Parameters: `query` (required), `model` (defaults to the provider model),
   `reasoning_effort` (enum from `effortRegistry`), `verbosity` (`low`/`medium`/`high`),

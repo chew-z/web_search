@@ -204,7 +204,8 @@ challenge. Deployment, connector setup, and verification runbook:
 
 Set `GEMINI_API_KEY` alongside the existing search provider key and restart the MCP server.
 Only calls to `decisions` send their input and questions to Google AI Studio.
-The server uses `gemini-decision-2` with a 30-second timeout.
+The server uses `gemini-decision-2` with a 30-second timeout, and reaches Google over IPv4 only
+(Gemini refuses some datacenter IPv6 addresses as an unsupported location).
 
 Supply shared text, one [Gemini content block](https://aistudio.google.com/docs/decisions-api),
 or an array of blocks and 1–1,000 named questions. Instructions accept a string,

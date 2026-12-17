@@ -36,7 +36,9 @@ That is why the module moved from 1.26.0 to 1.27.0 on 2026-10-13, and why
   `api_test.go`, `auth_test.go`, `config_test.go`, `decisions_test.go`, `deepseek_probe_test.go`,
   `logging_test.go`, `main_test.go`, `mcp_cli_test.go`, `mcp_server_test.go`,
   `models_test.go`, `oauth_e2e_test.go`, plus the vendored suite under `internal/oauth/`.
-- Production runs commit `11f354d` since 2026-10-21, with OAuth on: the `answer.service`
+- Production was rebuilt on 2026-12-17 (restart 12:33Z) with the `decisions` tool listed, so at
+  `594fd9d` or later; `serverVersion` is still `0.4.0`, so the startup log cannot name the build.
+  It ran `11f354d` from 2026-10-21. OAuth is on: the `answer.service`
   systemd unit executes `bin/answer mcp -port 8086 -transport http` from the repo checkout
   at `/home/debian/Go/src/Answer`, behind nginx at `karma.rrj.pl/answer/mcp` with the
   three blocks from `deploy/nginx-answer.conf` (the shared GET-denying alternation no
@@ -63,10 +65,27 @@ That is why the module moved from 1.26.0 to 1.27.0 on 2026-10-13, and why
 - Releases: v0.4.0 (2026-10-21) is the latest tag and matches `serverVersion` (config.go:27). It covers
   everything since v0.3.5 — multi-provider support, the Go 1.27 and json/v2 move, mcp-go v1.3.0, the
   OAuth 2.1 connector auth, and the GeminiMCP decouple. Both `CHANGELOG.md` and `Release Notes.md` carry
-  the section; the GitHub release body is the long-form one. The bump itself is not on the box yet, so
-  production `/capabilities` still reports `0.3.5` until the next rebuild-and-restart.
+  the section; the GitHub release body is the long-form one. The 2026-12-17 rebuild put the bump
+  on the box; production now reports `0.4.0`.
 
 ## Recent changes
+
+### 2026-12-17 — `decisions` over IPv4 on karma (`624ad8e`)
+
+- On karma every `decisions` call failed with a bare `HTTP 400`. Google's body was
+  `{"error":{"code":"invalid_request","message":"User location is not supported for the API use."}}`.
+- Cause: Gemini geolocates the caller by source address, and karma (OVH Warsaw) reaches
+  `generativelanguage.googleapis.com` over IPv6 by default. Tested through karma with the same key:
+  IPv4 200, IPv6 400. The same key works from the Warsaw dev box.
+  Vertex AI with a gcloud token also answered over IPv4, but it refuses API keys outright, so it was not needed.
+- Fix: the decisions client dials `tcp4` through a cloned transport (`ipv4Transport`, decisions.go);
+  `gpt_websearch` is unchanged.
+- The bare 400 came from `decisionHTTPError` reporting only listed codes. It now reports and logs
+  (`Warn "decisions upstream error"`) the upstream `code`, `status` and `reasons` when they are
+  identifier-shaped, and never the `message`. `TestDecisionDiagnostics` was changed accordingly:
+  free text and non-JSON bodies are still withheld.
+- Verified locally: `task check` green; a full `tools/call` through `NewMCPServer` answered over IPv4.
+  Not yet deployed to karma.
 
 ### 2026-12-17 — Gemini `decisions` tool, dependency refresh
 
