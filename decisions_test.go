@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -158,12 +159,41 @@ func TestDecisionDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ body, want string }{
 		{`{"error":{"code":"safety","message":"secret"}}`, "safety"},
 		{`{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"secret"}}`, "INVALID_ARGUMENT"},
-		{`{"error":{"code":"secret","status":"secret"}}`, "HTTP 400"},
+		{`{"error":{"code":"invalid_request","message":"secret"}}`, "invalid_request"},
+		{`{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"MODEL_NOT_FOUND"}]}}`, "INVALID_ARGUMENT, MODEL_NOT_FOUND"},
+		{`{"error":{"code":"a secret phrase","status":"secret text here"}}`, "HTTP 400\""},
+		{`not json secret`, "HTTP 400\""},
 	} {
 		got := decisionHTTPError(http.StatusBadRequest, strings.NewReader(tc.body))
 		data, err := json.Marshal(got)
 		if err != nil || !got.IsError || !strings.Contains(string(data), tc.want) || strings.Contains(string(data), "secret") {
 			t.Errorf("diagnostic: %s", data)
 		}
+	}
+}
+
+func TestDecisionsIPv4Only(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	defer srv.Close()
+	var networks []string
+	base := &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		networks = append(networks, network)
+		return (&net.Dialer{}).DialContext(ctx, network, addr)
+	}}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := (&http.Client{Transport: ipv4Transport(base)}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if len(networks) != 1 || networks[0] != "tcp4" {
+		t.Fatalf("dialed %v, want [tcp4]", networks)
+	}
+	other := roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, nil })
+	if base.DialContext == nil || ipv4Transport(other) == nil {
+		t.Fatal("base transport altered or non-Transport dropped")
 	}
 }
