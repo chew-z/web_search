@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mark3labs/mcp-go/server"
 )
@@ -33,6 +35,10 @@ func TestDecisionsRegistration(t *testing.T) {
 }
 
 func TestDecisionsMCP(t *testing.T) {
+	var logs strings.Builder
+	previous := SLogger()
+	logger = slog.New(slog.NewJSONHandler(&logs, nil))
+	t.Cleanup(func() { logger = previous })
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -48,7 +54,7 @@ func TestDecisionsMCP(t *testing.T) {
 			t.Errorf("unexpected payload %+v: %v", payload, err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"answers":{"a":{"type":"noul","noul":0.95},"b":{"type":"choice","choice":"x"},"c":{"type":"score","score":0.9}},"usage":{"total_tokens":25},"extra":true}`)
+		_, _ = io.WriteString(w, `{"answers":{"a":{"type":"noul","noul":0.95},"b":{"type":"choice","choice":"x"},"c":{"type":"score","score":0.9}},"usage":{"total_tokens":25,"total_input_tokens":25,"total_output_tokens":0},"extra":true}`)
 	}))
 	defer upstream.Close()
 	s := server.NewMCPServer("test", "1", server.WithInputSchemaValidation(), server.WithOutputSchemaValidation())
@@ -77,6 +83,24 @@ func TestDecisionsMCP(t *testing.T) {
 		if result := call(invalid); strings.Contains(result, "structuredContent") {
 			t.Errorf("accepted invalid request: %s", result)
 		}
+	}
+	var event map[string]any
+	if err := json.Unmarshal([]byte(logs.String()), &event); err != nil {
+		t.Fatalf("expected one log record: %v (%s)", err, logs.String())
+	}
+	duration, _ := event["duration"].(string)
+	if _, err := time.ParseDuration(duration); err != nil {
+		t.Fatal(err)
+	}
+	delete(event, "time")
+	delete(event, "duration")
+	want := map[string]any{
+		"level": "INFO", "msg": "decisions completed", "model": "gemini-decision-2",
+		"questions": 3.0, "noul": 1.0, "choice": 1.0, "score": 1.0,
+		"input_tokens": 25.0, "output_tokens": 0.0,
+	}
+	if !reflect.DeepEqual(event, want) {
+		t.Errorf("unexpected log fields: %v", event)
 	}
 	if calls.Load() != 1 {
 		t.Errorf("got %d upstream calls", calls.Load())

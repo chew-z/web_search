@@ -22,6 +22,7 @@ import (
 	"google.golang.org/genai/interactions/retry"
 )
 
+const decisionsModel = "gemini-decision-2"
 const decisionsURL = "https://generativelanguage.googleapis.com"
 
 //go:embed decisions.schema.json
@@ -44,13 +45,41 @@ func registerDecisions(s *server.MCPServer, key, endpoint string) {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	sdk := newDecisionClient(client, endpoint, key)
 	s.AddTool(tool, func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		start := time.Now()
 		args := r.GetArguments()
-		data, err := json.Marshal(map[string]any{"model": "gemini-decision-2", "input": args["input"], "questions": args["questions"]})
+		data, err := json.Marshal(map[string]any{"model": decisionsModel, "input": args["input"], "questions": args["questions"]})
 		if err != nil {
 			return mcp.NewToolResultError("Invalid decisions input"), nil
 		}
-		return callDecisions(ctx, sdk, data), nil
+		result := callDecisions(ctx, sdk, data)
+		if !result.IsError {
+			questions, _ := args["questions"].(map[string]any)
+			content, _ := result.StructuredContent.(map[string]any)
+			usage, _ := content["usage"].(map[string]any)
+			logDecisionsCompleted(questions, usage, time.Since(start))
+		}
+		return result, nil
 	})
+}
+
+func logDecisionsCompleted(questions, usage map[string]any, duration time.Duration) {
+	counts := make(map[string]int)
+	for _, raw := range questions {
+		q, _ := raw.(map[string]any)
+		kind, _ := q["type"].(string)
+		counts[kind]++
+	}
+	fields := []any{"model", decisionsModel, "questions", len(questions),
+		"noul", counts["noul"], "choice", counts["choice"], "score", counts["score"],
+		"duration", duration.String()}
+	// Missing usage differs from a reported zero. Only log numeric counts.
+	if n, ok := usage["total_input_tokens"].(float64); ok {
+		fields = append(fields, "input_tokens", n)
+	}
+	if n, ok := usage["total_output_tokens"].(float64); ok {
+		fields = append(fields, "output_tokens", n)
+	}
+	Info("decisions completed", fields...)
 }
 
 // ipv4Transport dials Google over IPv4 only. Gemini geolocates the caller by
