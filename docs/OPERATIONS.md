@@ -15,7 +15,7 @@ tags: [operations, deployment, oauth]
 The server reads its provider API key and the auth/OAuth variables below;
 `MODEL`, `EFFORT`, `TIMEOUT`, `QUESTION`, `SHOW_ALL`, and `PROMPT_CACHE_KEY`
 are CLI-only — MCP callers pass the equivalent tool parameters.
-Loading lives in `config.go:126-151` (strict env parsing), `config.go:262-284`
+Loading lives in `config.go:128-153` (strict env parsing), `config.go:265-287`
 (`loadOAuthEnv`), and `main.go:74-82` (the one-shot credential commands).
 
 | Variable | Default | Meaning |
@@ -23,9 +23,10 @@ Loading lives in `config.go:126-151` (strict env parsing), `config.go:262-284`
 | `PROVIDER` | `openai` | Backend selector: `openai` or `deepseek`; the `-provider` flag wins. |
 | `OPENAI_API_KEY` | none; required for `openai` | OpenAI Responses API key. |
 | `DEEPSEEK_API_KEY` | none; required for `deepseek` | DeepSeek key. |
+| `GEMINI_API_KEY` | none; optional | Google AI Studio key; registers the `decisions` tool (mcp_server.go:46). Unset hides the tool. |
 | `ANSWER_AUTH_SECRET_KEY` | none | Own HS256 signing secret for static and OAuth tokens; required with `-auth-enabled`, ≥ 32 bytes with OAuth. |
 | `ANSWER_HTTP_DISABLE_LOCALHOST_PROTECTION` | `true` | Keeps mcp-go's DNS-rebinding check off; the proxy forwards the public `Host` header. |
-| `ANSWER_MCP_OAUTH` | `false` | Enable the OAuth 2.1 server; implies auth is enabled (`config.go:245-248`, `config.go:262-284`). |
+| `ANSWER_MCP_OAUTH` | `false` | Enable the OAuth 2.1 server; implies auth is enabled (`config.go:248-251`, `config.go:265-287`). |
 | `ANSWER_MCP_ISSUER` | none | Public OAuth issuer URL: `https://karma.rrj.pl/answer`. |
 | `ANSWER_MCP_RESOURCE` | none | Public protected-resource URL: `https://karma.rrj.pl/answer/mcp`. |
 | `ANSWER_MCP_LOGIN_USER` | none | Browser-login username. |
@@ -34,10 +35,10 @@ Loading lives in `config.go:126-151` (strict env parsing), `config.go:262-284`
 | `ANSWER_MCP_REFRESH_TTL` | `720h` | OAuth refresh-token lifetime; must exceed the access TTL. |
 
 A malformed value in any boolean or duration variable stops startup with the
-variable name and the value (`config.go:126-151`).
+variable name and the value (`config.go:128-153`).
 With OAuth on, startup also validates the issuer and resource as absolute URLs,
 the login user, the password-hash format, and the TTL ordering
-(`config.go:288-315`, `internal/oauth/config.go`).
+(`config.go:291-318`, `internal/oauth/config.go`).
 
 ## Build and deploy
 
@@ -61,7 +62,7 @@ executing `bin/answer mcp -port 8086 -transport http` with the provider and
 keys in the unit's `Environment=` block; deployment is a manual pull-and-build
 on the box (Build and deploy, above).
 The OAuth port needs no new flag — `ANSWER_MCP_OAUTH=true` switches the HTTP
-guard on by itself (`config.go:262-284`), which also closes the pre-OAuth
+guard on by itself (`config.go:265-287`), which also closes the pre-OAuth
 state where the unit carried a secret but ran without `-auth-enabled`.
 The unit shape, with placeholders for every credential:
 
@@ -172,13 +173,13 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://karma.rrj.pl/answer/capabilit
 ```
 
 The first command must return HTTP 401 with `WWW-Authenticate` containing
-`resource_metadata` (`auth.go:131-162`, `auth.go:176-182`).
+`resource_metadata` (`auth.go:130-161`, `auth.go:170-176`).
 The two discovery commands, health, and capabilities must return HTTP 200;
 the mux registers health and capabilities outside the guard
 (`transport.go:111-118`).
 A request carrying an existing static JWT must still succeed — the guard
 accepts the static `answer-mcp`/`answer-mcp-user` pair beside the OAuth pair
-(`auth.go:117-123`).
+(`auth.go:116-122`).
 
 ## Connect from Claude
 
@@ -243,11 +244,11 @@ claude mcp remove answer -s local
 - A missing closing quote in a systemd `Environment=` line silently drops that variable.
 - Run `systemctl daemon-reload` after every unit-file edit and before restart.
 - OAuth configuration failures stop startup with an error that identifies the
-  invalid or absent value (`config.go:288-315`).
+  invalid or absent value (`config.go:291-318`).
 - Leave `ANSWER_HTTP_DISABLE_LOCALHOST_PROTECTION` at its default `true` behind
   the supplied nginx proxy; mcp-go would otherwise reject the forwarded public
   `Host` header as a DNS-rebinding risk (`transport.go`).
-- Every bearer now needs an `exp` claim (`auth.go:86-102`); tokens minted
+- Every bearer now needs an `exp` claim (`auth.go:85-101`); tokens minted
   without one stop validating — regenerate them with `-generate-token`.
 - OAuth state is in memory, so a restart logs connector sessions out once
   their access token expires and requires a new browser login
@@ -255,3 +256,6 @@ claude mcp remove answer -s local
 - Access tokens are stateless JWTs: one already issued stays valid until its
   expiry even after a restart or a password change.
   Keep `ANSWER_MCP_ACCESS_TTL` short (the 1h default) to bound that window.
+- `decisions` returning `HTTP 400 (API_KEY_INVALID)` means the process holds a
+  bad `GEMINI_API_KEY`. `.env` never overrides an already exported variable, so
+  check the shell (`~/.zshenv`) or the unit's `Environment=` before `.env`.

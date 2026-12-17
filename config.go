@@ -84,19 +84,21 @@ type apiReasoning struct {
 
 // EnvConfig centralizes environment-derived configuration.
 type EnvConfig struct {
-	Provider   string
-	Question   string
-	Model      string
-	Effort     string
-	ShowAll    bool
-	HasShowAll bool
-	Timeout    time.Duration
-	HasTimeout bool
-	APIKey     string
+	Provider     string
+	Question     string
+	Model        string
+	Effort       string
+	ShowAll      bool
+	HasShowAll   bool
+	Timeout      time.Duration
+	HasTimeout   bool
+	APIKey       string
+	GeminiAPIKey string
 }
 
 // MCPConfig holds configuration for the MCP server
 type MCPConfig struct {
+	GeminiAPIKey               string
 	Provider                   string
 	APIKey                     string
 	BaseURL                    string
@@ -163,10 +165,11 @@ func loadEnvConfig(providerOverride string) (EnvConfig, error) {
 	}
 
 	cfg := EnvConfig{
-		Provider: prov.Name,
-		Question: os.Getenv("QUESTION"),
-		Model:    os.Getenv("MODEL"),
-		Effort:   os.Getenv("EFFORT"),
+		Provider:     prov.Name,
+		GeminiAPIKey: os.Getenv("GEMINI_API_KEY"),
+		Question:     os.Getenv("QUESTION"),
+		Model:        os.Getenv("MODEL"),
+		Effort:       os.Getenv("EFFORT"),
 	}
 
 	if v := os.Getenv("SHOW_ALL"); v != "" {

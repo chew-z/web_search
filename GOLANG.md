@@ -49,7 +49,9 @@ This project is a flat `package main` at the root; every file is listed in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#components).
 
 - `github.com/mark3labs/mcp-go` — the MCP server (`server`) and MCP types (`mcp`).
-  Version 1.3.0.
+  Version 1.10.0.
+- `google.golang.org/genai` — only its `interactions` package, for the optional
+  `decisions` tool (decisions.go). Version 1.84.0.
 - `github.com/golang-jwt/jwt/v5` — HS256 bearer-token signing and validation for the
   HTTP transport.
 - `golang.org/x/term` — silent password read for `mcp -hash-password` (mcp_cli.go).

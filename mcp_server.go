@@ -43,6 +43,9 @@ func NewMCPServer(cfg MCPConfig) *server.MCPServer {
 
 	// Add web search tool
 	mcpServer.AddTool(newGptWebsearchTool(prov), webSearchHandler(cfg.APIKey, cfg.BaseURL, prov))
+	if cfg.GeminiAPIKey != "" {
+		registerDecisions(mcpServer, cfg.GeminiAPIKey, decisionsURL)
+	}
 
 	// Add server info resource
 	mcpServer.AddResource(

@@ -25,6 +25,7 @@ tasks:
     desc: Build the binary into bin/
     sources:
       - "**/*.go"
+      - decisions.schema.json
       - go.mod
       - go.sum
     generates:

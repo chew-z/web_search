@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,10 +42,8 @@ func SignToken(secret, issuer, audience, username, scope string, ttl time.Durati
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, Claims{
 		Username: username,
 		Scope:    scope,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer: issuer, Audience: jwt.ClaimStrings{audience}, IssuedAt: jwt.NewNumericDate(now),
-			NotBefore: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
-		},
+		Issuer:   issuer, Audience: jwt.ClaimStrings{audience}, IssuedAt: jwt.NewNumericDate(now),
+		NotBefore: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	})
 	value, err := token.SignedString([]byte(secret))
 	if err != nil {
@@ -163,12 +162,7 @@ func (g *authGuard) protectMCP(next http.Handler) http.Handler {
 
 // hasAudience reports whether the expected audience is present in a JWT claim set.
 func hasAudience(audiences jwt.ClaimStrings, audience string) bool {
-	for _, candidate := range audiences {
-		if candidate == audience {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(audiences, audience)
 }
 
 // writeChallenge writes a Bearer challenge, adding resource_metadata only when

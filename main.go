@@ -100,6 +100,7 @@ func runMCPMode() {
 	// from ANSWER_AUTH_SECRET_KEY; Validate enforces its presence (and length
 	// when OAuth is on).
 	cfg := parseMCPConfig(MCPConfig{
+		GeminiAPIKey:               envCfg.GeminiAPIKey,
 		Provider:                   envCfg.Provider,
 		APIKey:                     envCfg.APIKey,
 		BaseURL:                    *baseURL,

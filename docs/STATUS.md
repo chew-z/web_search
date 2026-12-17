@@ -15,8 +15,8 @@ tags: [status]
 | What | Version | Notes |
 | --- | --- | --- |
 | `go` directive | 1.27.0 (go.mod) | The source of truth, not the installed toolchain. |
-| Installed Go | go1.27.2 darwin/arm64 | Matches the directive. |
-| golangci-lint | 2.14.0 | Built with go1.27.2; invoked through `task lint:ci`. |
+| Installed Go | go1.27.5 darwin/arm64 | Matches the directive. |
+| golangci-lint | 2.16.0 | Built with go1.27.4; invoked through `task lint:ci`. |
 | go-task | 3.54.0 | `/opt/homebrew/bin/task`. |
 | markdownlint-cli2 | 0.23.3 (markdownlint 0.41.1) | Invoked through `task lint:md`. |
 
@@ -29,11 +29,11 @@ That is why the module moved from 1.26.0 to 1.27.0 on 2026-10-13, and why
 
 ## Health
 
-- `task check` — green on 2026-11-03: `fmt:check`, `vet`, `lint:ci` (0 issues), `test:short`;
+- `task check` — green on 2026-12-17: `fmt:check`, `vet`, `lint:ci` (0 issues), `test:short`;
   `go test -race ./...` green on 2026-10-21.
 - `task lint:md` — green on 2026-11-03.
 - Tests live beside the code as `*_test.go` and run without network access:
-  `api_test.go`, `auth_test.go`, `config_test.go`, `deepseek_probe_test.go`,
+  `api_test.go`, `auth_test.go`, `config_test.go`, `decisions_test.go`, `deepseek_probe_test.go`,
   `logging_test.go`, `main_test.go`, `mcp_cli_test.go`, `mcp_server_test.go`,
   `models_test.go`, `oauth_e2e_test.go`, plus the vendored suite under `internal/oauth/`.
 - Production runs commit `11f354d` since 2026-10-21, with OAuth on: the `answer.service`
@@ -67,6 +67,24 @@ That is why the module moved from 1.26.0 to 1.27.0 on 2026-10-13, and why
   production `/capabilities` still reports `0.3.5` until the next rebuild-and-restart.
 
 ## Recent changes
+
+### 2026-12-17 — Gemini `decisions` tool, dependency refresh
+
+- New optional MCP tool `decisions` (decisions.go), registered only when `GEMINI_API_KEY` is set.
+  It validates arguments against `decisions.schema.json` and calls `gemini-decision-2` through
+  the go-genai SDK's `interactions.Decisions.Create`, returning Google's full JSON response.
+  Annotated read-only, non-destructive, idempotent, open-world.
+- `task deps:update`: mcp-go v1.3.0 → v1.10.0, jwt v5.3.1 → v5.4.0, x/term v0.47.0 → v0.49.0;
+  genai v1.84.0 added (latest). No code change was needed for mcp-go 1.10.
+  genai is the one new direct dependency: it replaces a hand-rolled POST with Google's typed
+  client, and only `interactions` is linked; the binary grows by about 3.6 MB.
+- `go fix ./...` modernized `auth.go` (a selector key for the embedded `RegisteredClaims`,
+  `slices.Contains`). Its `internal/oauth` rewrites (`strings.Cut`, range-over-int, `wg.Go`)
+  were reverted because that package is vendored from Pushover.
+- Verified live against Google with a valid key. The key resolution is a trap:
+  `godotenv/autoload` does not override an exported variable, so a stale `GEMINI_API_KEY`
+  in the shell beats `.env` and Google answers `400 API_KEY_INVALID`.
+- `task check` green; golangci-lint 2.16.0.
 
 ### 2026-11-03 — DeepSeek API documentation refresh
 

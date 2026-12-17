@@ -7,6 +7,17 @@ import (
 	"time"
 )
 
+func TestLoadEnvConfigGemini(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "provider")
+	for _, key := range []string{"", "gemini"} {
+		t.Setenv("GEMINI_API_KEY", key)
+		cfg, err := loadEnvConfig("openai")
+		if err != nil || cfg.APIKey != "provider" || cfg.GeminiAPIKey != key {
+			t.Fatal("unexpected provider or optional Gemini configuration")
+		}
+	}
+}
+
 func TestLoadEnvConfig_Table(t *testing.T) {
 	type want struct {
 		err        error

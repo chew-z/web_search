@@ -1,0 +1,73 @@
+{
+  "type": "object",
+  "required": ["input", "questions"],
+  "additionalProperties": false,
+  "$defs": {
+    "text": {
+      "type": "object", "required": ["type", "text"],
+      "properties": {
+        "type": {"const": "text"},
+        "text": {"type": "string", "minLength": 1}
+      }
+    },
+    "content": {
+      "oneOf": [
+        {"$ref": "#/$defs/text"},
+        {
+          "type": "object", "required": ["type", "mime_type"],
+          "properties": {
+            "type": {"enum": ["image", "document", "audio", "video"]},
+            "mime_type": {"type": "string", "minLength": 1},
+            "data": {"type": "string", "minLength": 1},
+            "uri": {"type": "string", "minLength": 1}
+          },
+          "oneOf": [{"required": ["data"]}, {"required": ["uri"]}]
+        }
+      ]
+    }
+  },
+  "properties": {
+    "input": {
+      "description": "Shared text, one Gemini content block, or an array of blocks. Media use mime_type and base64 data or a URI.",
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {"$ref": "#/$defs/content"},
+        {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/content"}}
+      ]
+    },
+    "questions": {
+      "type": "object", "minProperties": 1, "maxProperties": 1000,
+      "propertyNames": {"pattern": "^[A-Za-z0-9_-]{1,64}$"},
+      "additionalProperties": {
+        "type": "object", "required": ["type", "instructions"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"enum": ["noul", "choice", "score"]},
+          "instructions": {
+            "oneOf": [
+              {"type": "string", "minLength": 1},
+              {"$ref": "#/$defs/text"},
+              {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}
+            ]
+          },
+          "criteria": {"description": "Optional true_description and false_description for noul, option ID to description map for choice, or ordered descriptions from lowest to highest for score."}
+        },
+        "oneOf": [
+          {"properties": {"type": {"const": "noul"}, "criteria": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"true_description": {"type": "string"}, "false_description": {"type": "string"}}
+          }}},
+          {"required": ["criteria"], "properties": {"type": {"const": "choice"}, "criteria": {
+            "type": "object", "minProperties": 2, "maxProperties": 255,
+            "propertyNames": {"minLength": 1, "maxLength": 128},
+            "additionalProperties": {"type": "string", "minLength": 1}
+          }}},
+          {"required": ["criteria"], "properties": {"type": {"const": "score"}, "criteria": {
+            "type": "array", "minItems": 2, "maxItems": 255,
+            "items": {"type": "string", "minLength": 1}
+          }}}
+        ]
+      }
+    }
+  }
+}

@@ -200,6 +200,39 @@ challenge. Deployment, connector setup, and verification runbook:
 
 ## MCP Server Features
 
+### Tool: `decisions`
+
+Set `GEMINI_API_KEY` alongside the existing search provider key and restart the MCP server.
+Only calls to `decisions` send their input and questions to Google AI Studio.
+The server uses `gemini-decision-2` with a 30-second timeout.
+
+Supply shared text, one [Gemini content block](https://aistudio.google.com/docs/decisions-api),
+or an array of blocks and 1–1,000 named questions. Instructions accept a string,
+one text block, or an array of text blocks. For example, pass these tool arguments:
+
+```json
+{
+  "input": "My vase arrived shattered. Please refund me.",
+  "questions": {
+    "refund": {"type": "noul", "instructions": "Is a refund requested?"},
+    "issue": {
+      "type": "choice",
+      "instructions": "Select the main issue.",
+      "criteria": {"damage": "Damaged item", "wrong": "Wrong item"}
+    },
+    "severity": {
+      "type": "score",
+      "instructions": "Rate the damage.",
+      "criteria": ["None", "Minor", "Destroyed"]
+    }
+  }
+}
+```
+
+The structured result preserves Gemini's `answers` and `usage`.
+Read `noul` as the probability of yes, `choice` as the winning option ID,
+and `score` as the expected zero-based rubric level.
+
 ### Tool: `gpt_websearch`
 
 Performs intelligent web searches with configurable reasoning effort and (OpenAI provider) conversation continuity:
